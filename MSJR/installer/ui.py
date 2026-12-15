@@ -13,7 +13,7 @@ def _supports_color() -> bool:
     stream = getattr(sys, "stdout", None)
     if stream is None or not callable(getattr(stream, "isatty", None)) or not stream.isatty():
         return False
-    if os.name == "nt":
+    if sys.platform == "win32":
         # Windows 10+ supports VT sequences in modern terminals; enable defensively if available.
         return bool(
             os.environ.get("WT_SESSION")

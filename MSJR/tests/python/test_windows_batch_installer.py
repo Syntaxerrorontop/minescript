@@ -20,10 +20,10 @@ from installer.ui import ConsoleUI
 
 def _create_isolated_python_tree(target_dir: Path, *, exe_in_root: bool = True) -> Path:
     """Create a real, lightweight CPython venv interpreter for CMD discovery tests."""
-    venv_dir = target_dir if not exe_in_root else target_dir.parent / f".tmp-{target_dir.name}"
-    venv.create(venv_dir, with_pip=False, symlinks=False)
+    venv_dir = target_dir if (not exe_in_root or os.name != "nt") else target_dir.parent / f".tmp-{target_dir.name}"
+    venv.create(venv_dir, with_pip=False, symlinks=(os.name != "nt"))
     scripts_py = venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    if not exe_in_root:
+    if not exe_in_root or os.name != "nt":
         return scripts_py
 
     target_dir.mkdir(parents=True, exist_ok=True)

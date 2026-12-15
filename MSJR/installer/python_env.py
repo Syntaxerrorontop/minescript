@@ -233,43 +233,44 @@ def _windows_python_candidates() -> list[tuple[Path, str]]:
                                 found.append((Path(cand_str), "pymanager"))
 
         # 2. Windows Registry PEP 514 (all vendors under HKCU/HKLM SOFTWARE\Python & WOW6432Node)
-        with suppress(ImportError, OSError):
-            import winreg
+        if sys.platform == "win32":
+            with suppress(ImportError, OSError):
+                import winreg
 
-            for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
-                for base_key in (r"SOFTWARE\Python", r"SOFTWARE\WOW6432Node\Python"):
-                    try:
-                        with winreg.OpenKey(hive, base_key) as py_root:
-                            v_idx = 0
-                            while True:
-                                try:
-                                    vendor = winreg.EnumKey(py_root, v_idx)
-                                    v_idx += 1
-                                except OSError:
-                                    break
-                                if vendor.lower() == "pylauncher":
-                                    continue
-                                with suppress(OSError), winreg.OpenKey(py_root, vendor) as vendor_key:
-                                    t_idx = 0
-                                    while True:
-                                        try:
-                                            tag = winreg.EnumKey(vendor_key, t_idx)
-                                            t_idx += 1
-                                        except OSError:
-                                            break
-                                        with suppress(OSError), winreg.OpenKey(
-                                            vendor_key, rf"{tag}\InstallPath"
-                                        ) as inst_key:
-                                            for val_name in ("ExecutablePath", ""):
-                                                with suppress(OSError):
-                                                    val, _ = winreg.QueryValueEx(inst_key, val_name)
-                                                    if isinstance(val, str) and val.strip():
-                                                        p = Path(val.strip().strip('"'))
-                                                        if val_name == "":
-                                                            p = p / "python.exe"
-                                                        found.append((p, "registry"))
-                    except OSError:
-                        continue
+                for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                    for base_key in (r"SOFTWARE\Python", r"SOFTWARE\WOW6432Node\Python"):
+                        try:
+                            with winreg.OpenKey(hive, base_key) as py_root:
+                                v_idx = 0
+                                while True:
+                                    try:
+                                        vendor = winreg.EnumKey(py_root, v_idx)
+                                        v_idx += 1
+                                    except OSError:
+                                        break
+                                    if vendor.lower() == "pylauncher":
+                                        continue
+                                    with suppress(OSError), winreg.OpenKey(py_root, vendor) as vendor_key:
+                                        t_idx = 0
+                                        while True:
+                                            try:
+                                                tag = winreg.EnumKey(vendor_key, t_idx)
+                                                t_idx += 1
+                                            except OSError:
+                                                break
+                                            with suppress(OSError), winreg.OpenKey(
+                                                vendor_key, rf"{tag}\InstallPath"
+                                            ) as inst_key:
+                                                for val_name in ("ExecutablePath", ""):
+                                                    with suppress(OSError):
+                                                        val, _ = winreg.QueryValueEx(inst_key, val_name)
+                                                        if isinstance(val, str) and val.strip():
+                                                            p = Path(val.strip().strip('"'))
+                                                            if val_name == "":
+                                                                p = p / "python.exe"
+                                                            found.append((p, "registry"))
+                        except OSError:
+                            continue
 
     # 3. Bounded standard Windows Python installation directories
     if local_app := os.environ.get("LOCALAPPDATA"):

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-import importlib
+import importlib.util
 import json
 import sys
 import types
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import pytest
 from msjr import MSJRError, PreloadCancelToken, Runtime
@@ -709,19 +710,201 @@ class _FakeRuntimeBridgeObject:
         self.closed = True
 
 
+def _build_standalone_java_module(ms_mod: types.ModuleType) -> types.ModuleType:
+    """Stand-alone MineScript ``java`` bridge module for environments without ``upstream/``.
+
+    Mirrors upstream ``java.py`` reference-counting, ``AutoReleasePool``, ``JavaClass``,
+    ``JavaObject``, and ``from_java_handle`` semantics on top of ``ms_mod.java_*``.
+    """
+    mod = types.ModuleType("java")
+    null_id = 0
+
+    @dataclass
+    class Float:
+        value: float
+
+        def __bool__(self) -> bool:
+            return bool(self.value)
+
+        def __str__(self) -> str:
+            return f"{self.value}f"
+
+    class JavaRef:
+        def __init__(self, obj_id: int) -> None:
+            self.id = obj_id
+            self.count = 1
+
+        def increment(self) -> None:
+            self.count += 1
+
+        def decrement(self) -> None:
+            self.count -= 1
+            if self.count <= 0 and self.id != null_id:
+                obj_id = self.id
+                self.id = null_id
+                ms_mod.java_release(obj_id)
+
+    class AutoReleasePool:
+        def __init__(self) -> None:
+            self.refs: list[int] = []
+
+        def __call__(self, ref: int) -> int:
+            self.refs.append(ref)
+            return ref
+
+        def to_java_handle(self, value: Any) -> int:
+            if value is None:
+                return null_id
+            t = type(value)
+            if t is bool:
+                return self(ms_mod.java_bool(value))
+            if t is int:
+                return self(ms_mod.java_int(value))
+            if t is Float:
+                return self(ms_mod.java_float(value.value))
+            if t is float:
+                return self(ms_mod.java_double(value))
+            if t is str:
+                return self(ms_mod.java_string(value))
+            if t is tuple:
+                return self(ms_mod.pyj_tuple(*(self.to_java_handle(elem) for elem in value)))
+            if t is list:
+                return self(ms_mod.pyj_list(*(self.to_java_handle(elem) for elem in value)))
+            if isinstance(value, JavaObject):
+                value.ref.increment()
+                return value.id
+            raise ValueError(f"Python type {type(value)} not convertible to Java: {value}")
+
+        def release_all(self) -> None:
+            if self.refs:
+                ms_mod.java_release(*self.refs)
+                self.refs.clear()
+
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, _exc_type: object, _exc_val: object, _exc_tb: object) -> None:
+            self.release_all()
+
+        def __del__(self) -> None:
+            self.release_all()
+
+    def from_java_handle(java_id: int, java_object: Any = None, script_ref: Any = None) -> Any:
+        if java_id == null_id:
+            return None
+        unboxed = ms_mod.java_unbox(java_id, release=(java_object is None))
+        if unboxed is not None:
+            type_tag, value = unboxed
+            if type_tag == "null":
+                return None
+            if type_tag == "bool":
+                return bool(value)
+            if type_tag == "int":
+                return int(value)
+            if type_tag == "float":
+                return Float(float(value))
+            if type_tag == "double":
+                return float(value)
+            if type_tag == "str":
+                return value
+        if java_object is not None:
+            return java_object
+        return JavaObject(java_id, script_ref=script_ref)
+
+    class _BoundMember:
+        def __init__(self, target: Any, name: str, of_instance: bool) -> None:
+            self._target = target
+            self._name = name
+            self._of_instance = of_instance
+
+        def __call__(self, *args: Any) -> Any:
+            with ms_mod.script_loop, AutoReleasePool() as auto:
+                member_id = auto(
+                    ms_mod.java_member(self._target.id, self._name, of_instance=self._of_instance)
+                )
+                arg_ids = [auto.to_java_handle(a) for a in args]
+                ret_id = ms_mod.java_call_method(self._target.id, member_id, *arg_ids)
+                return from_java_handle(ret_id)
+
+    class JavaObject:
+        def __init__(
+            self, obj_id: int, ref: JavaRef | None = None, script_ref: Any = None
+        ) -> None:
+            self.id = obj_id
+            if ref is not None:
+                self.ref = ref
+                self.ref.increment()
+            else:
+                self.ref = JavaRef(obj_id)
+            self._script_ref = script_ref
+
+        def __del__(self) -> None:
+            ref = getattr(self, "ref", None)
+            if ref is not None:
+                ref.decrement()
+
+        def toString(self) -> str:
+            with ms_mod.script_loop:
+                return str(ms_mod.java_to_string(self.id))
+
+        def __str__(self) -> str:
+            return self.toString()
+
+        def __getattr__(self, name: str) -> Any:
+            return _BoundMember(self, name, of_instance=True)
+
+    class JavaClass(JavaObject):
+        def __init__(self, name: str) -> None:
+            with ms_mod.script_loop:
+                cls_id = ms_mod.java_class(name)
+            super().__init__(cls_id)
+            self._class_name = name
+
+        def __call__(self, *args: Any) -> Any:
+            with ms_mod.script_loop, AutoReleasePool() as auto:
+                ctor_id = auto(ms_mod.java_ctor(self.id))
+                arg_ids = [auto.to_java_handle(a) for a in args]
+                inst_id = ms_mod.java_new_instance(ctor_id, *arg_ids)
+                return JavaObject(inst_id)
+
+        def __getattr__(self, name: str) -> Any:
+            if name == "class_":
+                return JavaObject(self.id, ref=self.ref)
+            return _BoundMember(self, name, of_instance=False)
+
+    mod.AutoReleasePool = AutoReleasePool  # type: ignore[attr-defined]
+    mod.Float = Float  # type: ignore[attr-defined]
+    mod.JavaClass = JavaClass  # type: ignore[attr-defined]
+    mod.JavaObject = JavaObject  # type: ignore[attr-defined]
+    mod.JavaRef = JavaRef  # type: ignore[attr-defined]
+    mod.from_java_handle = from_java_handle  # type: ignore[attr-defined]
+    return mod
+
+
 @contextmanager
-def _install_fake_minescript(monkeypatch: pytest.MonkeyPatch, *, fail_bridge_ctor: bool = False):
+def _install_fake_minescript(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    fail_bridge_ctor: bool = False,
+    force_standalone_java: bool = False,
+):
     bridge = _FakeJavaBridge(fail_bridge_ctor=fail_bridge_ctor)
     ms_mod, runtime_mod = bridge.build_modules()
     monkeypatch.setitem(sys.modules, "minescript", ms_mod)
     monkeypatch.setitem(sys.modules, "minescript_runtime", runtime_mod)
-    monkeypatch.syspath_prepend(str(UPSTREAM_LIB))
-    sys.modules.pop("java", None)
-    java_mod = importlib.import_module("java")
-    try:
-        yield bridge, java_mod
-    finally:
-        sys.modules.pop("java", None)
+
+    upstream_java = UPSTREAM_LIB / "java.py"
+    if not force_standalone_java and upstream_java.is_file():
+        spec = importlib.util.spec_from_file_location("java", upstream_java)
+        assert spec is not None and spec.loader is not None
+        java_mod = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, "java", java_mod)
+        spec.loader.exec_module(java_mod)
+    else:
+        java_mod = _build_standalone_java_module(ms_mod)
+        monkeypatch.setitem(sys.modules, "java", java_mod)
+
+    yield bridge, java_mod
 
 
 def test_real_java_py_bootstrap_marshaling_and_zero_handle_leaks(
@@ -979,5 +1162,38 @@ def test_real_java_py_preload_async_and_cancellation(
         assert bridge.double_releases == []
         assert bridge.outside_script_loop_calls == []
         del mods, handle, slow_handle, cancel_exc, runtime
+        gc.collect()
+        assert len(bridge.handles) == 0
+
+
+def test_standalone_java_module_matches_bootstrap_and_preload_zero_leaks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Verify the standalone CI bridge (without upstream/) preserves zero-leak semantics."""
+    import gc
+
+    jar = tmp_path / "msjr-runtime.jar"
+    jar.write_bytes(b"fake-jar")
+    cache_root = tmp_path / "cache"
+    cache_root.mkdir()
+    proj = _write_bridge_preload_project(tmp_path / "proj")
+
+    with _install_fake_minescript(monkeypatch, force_standalone_java=True) as (bridge, java_mod):
+        assert hasattr(java_mod, "AutoReleasePool")
+        with Runtime(bridge_jar=jar, cache_root=cache_root) as runtime:
+            mod = runtime.load("mod", tmp_path, "example.Mod")
+            assert mod.call("long") == 9_000_000_042
+            assert mod.call("echo_arg0_type", 2**40) == f"java.lang.Long:{2**40}"
+            ref_before = mod._handle.ref.count
+            with pytest.raises(MSJRError):
+                mod.call("raise")
+            assert mod._handle.ref.count == ref_before
+
+            modules = runtime.preload_all(proj)
+            assert set(modules.keys()) == {"core", "app"}
+
+        assert bridge.double_releases == []
+        assert bridge.outside_script_loop_calls == []
+        del mod, modules, runtime
         gc.collect()
         assert len(bridge.handles) == 0
