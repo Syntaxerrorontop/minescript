@@ -1,0 +1,7 @@
+{
+  "id": "buffersdemo",
+  "entry_class": "buffersdemo.BufferProcessor",
+  "sources": ["BufferProcessor.java"],
+  "required": true,
+  "concurrency_mode": "THREAD_SAFE"
+}

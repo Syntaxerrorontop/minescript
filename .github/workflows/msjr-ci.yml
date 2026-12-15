@@ -1,0 +1,162 @@
+name: MSJR CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "MSJR/**"
+      - ".github/workflows/msjr-ci.yml"
+  pull_request:
+    paths:
+      - "MSJR/**"
+      - ".github/workflows/msjr-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msjr-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java-runtime:
+    name: Java 25 Build & Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: MSJR
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Compile Java runtime and run unit, stress, preload, and client tests
+        shell: python
+        run: |
+          import os, pathlib, shutil, subprocess, sys
+
+          msjr = pathlib.Path.cwd()
+          src_root = msjr / "java" / "src" / "main" / "java"
+          test_root = msjr / "java" / "src" / "test" / "java"
+          build_root = msjr / "build" / "java"
+          classes = build_root / "classes"
+          test_classes = build_root / "test-classes"
+          if build_root.exists():
+              shutil.rmtree(build_root)
+          classes.mkdir(parents=True, exist_ok=True)
+          test_classes.mkdir(parents=True, exist_ok=True)
+          (msjr / "dist").mkdir(parents=True, exist_ok=True)
+
+          sources = [str(p) for p in sorted(src_root.rglob("*.java"))]
+          test_sources = [str(p) for p in sorted(test_root.rglob("*.java"))]
+
+          subprocess.run(
+              ["javac", "--release", "25", "-proc:none", "-Xlint:all", "-d", str(classes), *sources],
+              check=True,
+          )
+          subprocess.run(
+              [
+                  "javac",
+                  "--release",
+                  "25",
+                  "-proc:none",
+                  "-Xlint:all",
+                  "-classpath",
+                  str(classes),
+                  "-d",
+                  str(test_classes),
+                  *test_sources,
+              ],
+              check=True,
+          )
+          cp = f"{classes}{os.pathsep}{test_classes}"
+          for test_cls in (
+              "msjr.core.ModuleRuntimeTest",
+              "msjr.core.ModuleRuntimeStressTest",
+              "msjr.core.PreloadRuntimeTest",
+              "msjr.client.Minecraft264ClientServiceTest",
+          ):
+              subprocess.run(["java", "-ea", "-classpath", cp, test_cls], check=True)
+
+          version = (msjr / "VERSION").read_text(encoding="utf-8").strip()
+          manifest = build_root / "MANIFEST.MF"
+          manifest.write_text(
+              "\n".join(
+                  [
+                      "Manifest-Version: 1.0",
+                      "Implementation-Title: MSJR - MineScript Java Runtime",
+                      f"Implementation-Version: {version}",
+                      "Implementation-Vendor: Syntax Studios",
+                      "Implementation-URL: https://syntax-studios.org",
+                      "MSJR-Branding: Made by Syntax Studios - Designing the future.",
+                      "MSJR-Repository: https://github.com/Syntaxerrorontop/minescript",
+                      "",
+                  ]
+              ),
+              encoding="ascii",
+          )
+          jar_path = msjr / "dist" / "msjr-runtime.jar"
+          if jar_path.exists():
+              jar_path.unlink()
+          subprocess.run(
+              ["jar", "--create", "--file", str(jar_path), "--manifest", str(manifest), "-C", str(classes), "."],
+              check=True,
+          )
+
+      - name: Upload built MSJR runtime JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: msjr-runtime-jar-${{ matrix.os }}
+          path: MSJR/dist/msjr-runtime.jar
+          if-no-files-found: error
+
+  python-and-packaging:
+    name: Python, Installer & Release Archive (${{ matrix.os }} / Py ${{ matrix.python-version }})
+    needs: java-runtime
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    defaults:
+      run:
+        working-directory: MSJR
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install development tooling
+        run: python -m pip install --upgrade pip -r requirements-dev.txt
+
+      - name: Run Ruff, Mypy, and Compileall
+        run: |
+          python -m ruff check python installer packaging scripts examples tests
+          python -m mypy python installer
+          python -m compileall -q python installer packaging scripts examples
+
+      - name: Build release package and verify archive integrity
+        run: python scripts/build_release.py
+
+      - name: Run Python, installer, and clean-room release tests
+        run: python -m pytest -q tests/python

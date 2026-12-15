@@ -1,0 +1,10 @@
+{
+  "id": "asyncmath",
+  "entry_class": "asyncmath.AsyncMath",
+  "sources": ["AsyncMath.java"],
+  "dependencies": [],
+  "external_dependencies": [],
+  "compiler_options": [],
+  "required": true,
+  "concurrency_mode": "THREAD_SAFE"
+}

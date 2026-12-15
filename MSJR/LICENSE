@@ -1,0 +1,25 @@
+# MSJR Licensing Status — PENDING OWNER SELECTION
+
+**MSJR — MineScript Java Runtime**
+Made by Syntax Studios — *Designing the future.*
+Website: https://syntax-studios.org
+Repository: https://github.com/Syntaxerrorontop/minescript
+
+> **IMPORTANT:** The final open-source license for MSJR has **not yet been formally approved by the Syntax Studios project owner**. Until an explicit license file is selected and committed by the owner, all rights in the original MSJR source code and release artifacts remain reserved by Syntax Studios, and redistribution/modification terms are pending owner approval.
+
+---
+
+## Licensing Options & Compatibility Summary (For Owner Selection)
+
+Before publishing **MSJR v0.1.0-alpha**, please select and replace this file with one of the following approved license texts:
+
+1. **GNU General Public License v3.0 or later (`GPL-3.0-or-later`) — Recommended if tightly coupled derivative interpretation applies**
+   - Upstream [MineScript](https://minescript.net/) (`upstream/minescript/COPYING`) is licensed under **GPL-3.0-only**.
+   - While MSJR does **not** copy MineScript or Pyjinn source code into its distributable runtime JAR (`msjr-runtime.jar`) or Python wheel (`msjr-*.whl`), MSJR runs in-process inside the same Minecraft JVM and directly calls MineScript's Java bridge (`java.py`, `net.minescript.common.Minescript`, `Config`) at runtime.
+   - Shipping MSJR under **GPL-3.0-or-later** eliminates copyleft boundary ambiguity when combined at runtime with GPL-3.0 MineScript installations.
+
+2. **MIT License / Apache License 2.0 (Permissive)**
+   - If treated strictly as independent interoperability infrastructure invoking MineScript's public script/bridge boundary without copying MineScript source code or redistributing GPL binaries inside MSJR's archive, permissive licensing allows broader downstream commercial and closed/mixed reuse — **however**, downstream combinations distributed together with GPL-3.0 MineScript remain subject to GPL-3.0 obligations.
+
+3. **Separate Upstream Components**
+   - See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the exact license breakdown distinguishing original MSJR files, interoperability layers, upstream references (not distributed in release packages), and development-only tooling.

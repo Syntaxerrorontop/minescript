@@ -1,0 +1,10 @@
+{
+  "id": "hello",
+  "entry_class": "hello.Hello",
+  "sources": ["Hello.java"],
+  "dependencies": [],
+  "external_dependencies": [],
+  "compiler_options": [],
+  "required": true,
+  "concurrency_mode": "THREAD_SAFE"
+}

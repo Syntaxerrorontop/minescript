@@ -1,0 +1,49 @@
+[build-system]
+requires = []
+build-backend = "msjr_build_backend"
+backend-path = ["packaging"]
+
+[project]
+name = "msjr"
+version = "0.1.0a0"
+description = "MSJR — MineScript Java Runtime (Made by Syntax Studios). High-performance, fault-isolated in-process Java runtime SDK for MineScript."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+  { name = "Syntax Studios" }
+]
+keywords = ["minecraft", "minescript", "java", "runtime", "fabric"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://syntax-studios.org"
+Website = "https://syntax-studios.org"
+Repository = "https://github.com/Syntaxerrorontop/minescript"
+Issues = "https://github.com/Syntaxerrorontop/minescript/issues"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=9.0",
+  "ruff>=0.15",
+  "mypy>=1.15",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.15"
+ignore_missing_imports = true

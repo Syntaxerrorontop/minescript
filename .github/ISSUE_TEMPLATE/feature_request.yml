@@ -1,0 +1,24 @@
+name: MSJR Feature Request
+description: Propose an improvement or new capability for MSJR
+title: "[MSJR Feature]: "
+labels: ["enhancement", "msjr"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case or Problem Statement
+      description: Describe what you are building with MSJR and what limitation or friction you ran into.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired SDK, runtime, or installer behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Minecraft Stability / Security Considerations
+      description: Does this affect client-thread affinity, resource bounds, cache persistence, or MineScript access policies?

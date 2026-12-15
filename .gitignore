@@ -1,0 +1,37 @@
+# Python environments and generated files
+**/.venv/
+**/.venv-*/
+**/venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+
+# Local toolchains, downloaded sources, and build outputs
+**/toolchain/
+**/upstream/
+**/.gradle/
+**/build/
+**/dist/
+**/*.jar
+**/*.class
+**/*.log
+**/*.tmp
+**/*.bak
+
+# Per-machine settings, secrets, and generated diagnostics
+**/config/local.json
+**/.env
+**/.env.*
+**/artifacts/**
+!**/artifacts/.gitkeep
+**/logs/
+**/crash-reports/
+
+# Codex, MCP, Graphify, and other local assistant state
+**/.codex/
+**/mcp.json
+**/graphify-out/
+**/semantic-index/
+

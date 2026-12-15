@@ -1,0 +1,29 @@
+{
+  "canonical_instance": "<path to your Minecraft instance>",
+  "mods_directory": "<instance>\\mods",
+  "minescript_directory": "<instance>\\minescript",
+  "minescript_library_directory": "<instance>\\minescript\\system\\lib",
+  "minescript_config": "<instance>\\minescript\\config.txt",
+  "workspace": "<path to this MSJR checkout>",
+  "python_executable": "<path to this MSJR checkout>\\.venv-3.15.3\\Scripts\\python.exe",
+  "development_jdk": "<path to Java 25 JDK>",
+  "javac_executable": "<path to Java 25 JDK>\\bin\\javac.exe",
+  "minecraft_java_candidate": "<path to CurseForge Java 25 runtime>\\bin\\java.exe",
+  "logs_directory": "<instance>\\logs",
+  "crash_reports_directory": "<instance>\\crash-reports",
+  "curseforge_app": "<path to CurseForge.exe>",
+  "artifact_directory": "<path to this MSJR checkout>\\artifacts",
+  "deployment_subdirectory": "minescript",
+  "diagnostic_script": "diagnostics/msjr_runtime_diagnostic.py",
+  "diagnostic_command": "\\msjr_runtime_diagnostic",
+  "environment": {
+    "minecraft_version": "26.4",
+    "mod_loader": "Fabric",
+    "mod_loader_version": "0.20.1",
+    "minescript_version": "5.1",
+    "fabric_api_version": "0.169.4",
+    "memory_mb": 8192,
+    "minecraft_java_candidate_version": "25.0.1",
+    "selected_minecraft_java_verified": false
+  }
+}

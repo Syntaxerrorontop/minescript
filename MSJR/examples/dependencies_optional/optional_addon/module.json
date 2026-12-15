@@ -1,0 +1,8 @@
+{
+  "id": "optional_addon",
+  "entry_class": "optionaladdon.OptionalAddon",
+  "sources": ["OptionalAddon.java"],
+  "dependencies": ["coreutil"],
+  "required": false,
+  "concurrency_mode": "THREAD_SAFE"
+}

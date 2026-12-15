@@ -1,0 +1,7 @@
+{
+  "id": "coreutil",
+  "entry_class": "coreutil.CoreUtil",
+  "sources": ["CoreUtil.java"],
+  "required": true,
+  "concurrency_mode": "THREAD_SAFE"
+}

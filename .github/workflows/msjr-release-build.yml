@@ -1,0 +1,60 @@
+name: MSJR Manual Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_java_tests:
+        description: "Skip Java unit tests (compile JAR only)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-release-archive:
+    name: Build MSJR Release Package
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: MSJR
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install build & test requirements
+        run: python -m pip install --upgrade pip -r requirements-dev.txt
+
+      - name: Build MSJR release artifacts
+        shell: python
+        run: |
+          import subprocess, sys
+          cmd = [sys.executable, "scripts/build_release.py"]
+          if "${{ inputs.skip_java_tests }}" == "true":
+              cmd.append("--skip-java-tests")
+          subprocess.run(cmd, check=True)
+
+      - name: Run clean-room & regression tests
+        run: python -m pytest -q tests/python
+
+      - name: Upload downloadable release archives and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: msjr-release-package
+          path: |
+            MSJR/dist/release/*.zip
+            MSJR/dist/release/*.tar.gz
+            MSJR/dist/release/checksums.sha256
+          if-no-files-found: error

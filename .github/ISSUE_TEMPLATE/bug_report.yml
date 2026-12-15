@@ -1,0 +1,69 @@
+name: MSJR Bug Report
+description: Report a bug or compatibility issue in MSJR (MineScript Java Runtime)
+title: "[MSJR Bug]: "
+labels: ["bug", "msjr"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an MSJR issue!
+        **Privacy warning:** Never paste API keys, credentials, session tokens, private user paths, or unrelated personal files. If possible, attach output from `python -m installer.msjr_installer --action verify --instance <path> --sanitize --non-interactive`.
+  - type: input
+    id: msjr_version
+    attributes:
+      label: MSJR Version
+      placeholder: "e.g. 0.1.0-alpha"
+    validations:
+      required: true
+  - type: input
+    id: mc_version
+    attributes:
+      label: Minecraft & Mod Loader Version
+      placeholder: "e.g. Minecraft 26.4 / Fabric Loader 0.20.1"
+    validations:
+      required: true
+  - type: input
+    id: minescript_version
+    attributes:
+      label: MineScript Version
+      placeholder: "e.g. MineScript 5.1"
+    validations:
+      required: true
+  - type: input
+    id: java_python
+    attributes:
+      label: Java & Python Versions
+      placeholder: "e.g. Java 25.0.5.1 (JDK/JRE) | CPython 3.15.3 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: os_launcher
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11 / 10
+        - Linux
+        - macOS
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: launcher
+    attributes:
+      label: Minecraft Launcher
+      placeholder: "e.g. CurseForge, Prism Launcher, Modrinth App, Official Launcher, MultiMC, Portable"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction Steps
+      description: Clear step-by-step instructions to reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitized Diagnostic Output or Error Trace
+      description: Paste sanitized MSJR errors or `verify --sanitize` output here (strip usernames/home paths).
+      render: text

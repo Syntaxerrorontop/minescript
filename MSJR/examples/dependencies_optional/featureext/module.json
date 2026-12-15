@@ -1,0 +1,8 @@
+{
+  "id": "featureext",
+  "entry_class": "featureext.FeatureExt",
+  "sources": ["FeatureExt.java"],
+  "dependencies": ["coreutil"],
+  "required": true,
+  "concurrency_mode": "THREAD_SAFE"
+}
