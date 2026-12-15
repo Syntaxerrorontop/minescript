@@ -50,3 +50,7 @@ Each project under this repository maintains independent dependencies, tests, do
 
 **Made by Syntax Studios** — *Designing the future.*
 Website: https://syntax-studios.org
+
+## License
+
+This repository and its original project code are licensed under the GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE).
