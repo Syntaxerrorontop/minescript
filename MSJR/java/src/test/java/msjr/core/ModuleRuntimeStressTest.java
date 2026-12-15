@@ -1,5 +1,6 @@
 package msjr.core;
 
+import com.sun.nio.file.ExtendedOpenOption;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.nio.channels.FileChannel;
@@ -481,22 +482,23 @@ public final class ModuleRuntimeStressTest {
     Path target = root.resolve("session-cache");
     Path nested = target.resolve("sub");
     Files.createDirectories(nested);
-    Files.writeString(nested.resolve("transient.bin"), "busy");
+    Path lockFile = nested.resolve("transient.bin");
+    Files.writeString(lockFile, "busy");
     boolean isWindows = System.getProperty("os.name", "")
         .toLowerCase(java.util.Locale.ROOT).contains("win");
-    Process locker = isWindows
-        ? new ProcessBuilder("cmd.exe", "/d", "/c", "set /p _=")
-            .directory(target.toFile())
-            .start()
+    FileChannel lockChannel = isWindows
+        ? FileChannel.open(
+            lockFile,
+            StandardOpenOption.CREATE,
+            StandardOpenOption.WRITE,
+            ExtendedOpenOption.NOSHARE_DELETE)
         : null;
     try {
       Thread releaser = new Thread(() -> {
         try {
           Thread.sleep(40);
-          if (locker != null) {
-            locker.descendants().forEach(ProcessHandle::destroyForcibly);
-            locker.destroyForcibly();
-            locker.waitFor(2, TimeUnit.SECONDS);
+          if (lockChannel != null) {
+            lockChannel.close();
           }
         } catch (Exception ignored) {
           // Best-effort releaser.
@@ -508,10 +510,8 @@ public final class ModuleRuntimeStressTest {
       releaser.join(2_000);
       check(!Files.exists(target), "transiently locked directory deleted after retry");
     } finally {
-      if (locker != null && locker.isAlive()) {
-        locker.descendants().forEach(ProcessHandle::destroyForcibly);
-        locker.destroyForcibly();
-        locker.waitFor(2, TimeUnit.SECONDS);
+      if (lockChannel != null && lockChannel.isOpen()) {
+        lockChannel.close();
       }
       DeferredCleanupRegistry.clearForTest();
       deleteScratch(temp);
@@ -529,7 +529,7 @@ public final class ModuleRuntimeStressTest {
     String sessionId = java.util.UUID.randomUUID().toString();
     boolean isWindows = System.getProperty("os.name", "")
         .toLowerCase(java.util.Locale.ROOT).contains("win");
-    Process locker = null;
+    FileChannel lockChannel = null;
     RuntimeBridge bridge = new RuntimeBridge(
         sessionId, cacheBase.toString(), "", 4, "{}");
     try {
@@ -540,9 +540,11 @@ public final class ModuleRuntimeStressTest {
         sessionCache = entries.filter(Files::isDirectory).findFirst().orElseThrow();
       }
       if (isWindows) {
-        locker = new ProcessBuilder("cmd.exe", "/d", "/c", "set /p _=")
-            .directory(sessionCache.toFile())
-            .start();
+        lockChannel = FileChannel.open(
+            sessionCache.resolve(".msjr-test-lock"),
+            StandardOpenOption.CREATE,
+            StandardOpenOption.WRITE,
+            ExtendedOpenOption.NOSHARE_DELETE);
       }
       bridge.close();
       String statusJson = bridge.shutdownStatusJson();
@@ -552,11 +554,9 @@ public final class ModuleRuntimeStressTest {
         check(DeferredCleanupRegistry.pendingCount() >= 1,
             "expected deferred path registered: " + statusJson);
       }
-      if (locker != null) {
-        locker.descendants().forEach(ProcessHandle::destroyForcibly);
-        locker.destroyForcibly();
-        locker.waitFor(2, TimeUnit.SECONDS);
-        locker = null;
+      if (lockChannel != null) {
+        lockChannel.close();
+        lockChannel = null;
       }
       DeferredCleanupRegistry.retryPending();
       check(DeferredCleanupRegistry.pendingCount() == 0,
@@ -564,10 +564,8 @@ public final class ModuleRuntimeStressTest {
       check("keep-me".equals(Files.readString(callerFile)), "caller sentinel preserved");
     } finally {
       try { bridge.close(); } catch (IOException ignored) {}
-      if (locker != null && locker.isAlive()) {
-        locker.descendants().forEach(ProcessHandle::destroyForcibly);
-        locker.destroyForcibly();
-        locker.waitFor(2, TimeUnit.SECONDS);
+      if (lockChannel != null && lockChannel.isOpen()) {
+        lockChannel.close();
       }
       DeferredCleanupRegistry.clearForTest();
       deleteScratch(temp);
